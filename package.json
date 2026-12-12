@@ -1,0 +1,11 @@
+{
+  "name": "zambezi-exchange",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zambezi Exchange founding-pilot app: verified profiles, opportunity exchange, capacity listings.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  }
+}
