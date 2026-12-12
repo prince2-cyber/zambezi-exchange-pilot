@@ -947,7 +947,12 @@
               '<strong>' + esc(inv.note) + '</strong>' +
               (inv.email ? '<span>' + esc(inv.email) + '</span>' : '') +
               (inv.business ? '<span>Joined as ' + esc(inv.business.name) + '</span>' : '') +
-              '<span>' + esc(ago(inv.createdAt)) + '</span></div>' +
+              '<span>' + esc(ago(inv.createdAt)) + '</span>' +
+              (inv.email
+                ? '<span class="chip ' + (inv.emailStatus === 'sent' ? 'green' : inv.emailStatus === 'failed' ? 'red' : 'amber') + '">' +
+                    (inv.emailStatus === 'sent' ? 'Emailed' : inv.emailStatus === 'failed' ? 'Email failed' : 'Email off') + '</span>'
+                : '') +
+              '</div>' +
               '</div><div class="row-actions"><span class="chip ' + state.tone + '">' + esc(state.label) + '</span>' +
               (inv.status === 'open'
                 ? '<button class="btn small secondary" data-action="copy-invite" data-code="' + esc(inv.code) + '">Copy code</button>' +
@@ -960,15 +965,18 @@
       var inviteCard = '<section class="card" style="margin-top:16px">' +
         '<div class="card-head"><h2>Invite a business</h2><span class="small muted">One code per business</span></div>' +
         '<p class="small muted" style="margin:8px 0 14px">A business joins only with a code. It can fill in its profile at once, but it cannot post, answer or request capacity until you verify it above.</p>' +
+        (S.meta && S.meta.mailReady === false
+          ? '<div class="notice amber" style="margin-bottom:14px"><div><strong>Email is off.</strong> The app has no email key yet, so it cannot send codes. Add the key to the app settings to switch sending on. Until then, create the code and copy it by hand.</div></div>'
+          : '') +
         '<form data-form="create-invite">' +
           '<div class="row-2">' +
             '<div class="field"><label for="note">Who is it for?</label>' +
               '<input id="note" name="note" maxlength="160" placeholder="Kasane ground handler, met at the trade show" required /></div>' +
             '<div class="field"><label for="inviteEmail">Their email (optional)</label>' +
               '<input id="inviteEmail" name="email" type="email" />' +
-              '<span class="hint">If you set it, only that address can use the code.</span></div>' +
+              '<span class="hint">If you set it, only that address can use the code, and the code goes to that address by email.</span></div>' +
           '</div>' +
-          '<button class="btn secondary" type="submit">Create invite code</button>' +
+          '<button class="btn secondary" type="submit">Create and send invite</button>' +
         '</form>' +
       '</section>' +
       '<section class="card flush" style="margin-top:16px"><div class="card-head"><h2>Invite codes</h2>' +
@@ -1060,7 +1068,16 @@
       var iv = formValues(form);
       submit(form, function () {
         return api('/api/admin/invites', 'POST', iv).then(function (res) {
-          toast('Invite code ' + res.invite.code + ' created.');
+          var inv = res.invite;
+          if (inv.emailStatus === 'sent') {
+            toast('Invite code ' + inv.code + ' sent to ' + inv.email + '.');
+          } else if (inv.emailStatus === 'failed') {
+            toast('Code ' + inv.code + ' created, but the email did not send. Copy the code below.');
+          } else if (inv.emailStatus === 'not-configured') {
+            toast('Code ' + inv.code + ' created. Email is off, so copy the code below.');
+          } else {
+            toast('Invite code ' + inv.code + ' created.');
+          }
           route();
         });
       });

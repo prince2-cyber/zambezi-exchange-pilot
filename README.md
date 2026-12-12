@@ -33,6 +33,21 @@ Password for each: `pilot2026`
 
 Seed invite code: `ZE-KASA-9M3T`.
 
+## Email of invite codes
+
+The pilot admin creates an invite with an email address, and the app emails the
+code to that address. It uses [Resend](https://resend.com).
+
+1. Copy `.env.example` to `.env`.
+2. Put your Resend API key in `RESEND_API_KEY`.
+3. Set `RESEND_FROM` to a sender on a domain verified in Resend. Until a domain
+   is verified, the shared sender `onboarding@resend.dev` only delivers to your
+   own Resend account address.
+4. Set `APP_URL` to the public address of the app, so the email link works.
+
+Without a key the app still creates codes. The admin sees "Email is off" and
+can copy the code by hand.
+
 ## Rules the app enforces
 
 - A business that joins with an invite starts as pending. It can edit its
@@ -48,5 +63,6 @@ Seed invite code: `ZE-KASA-9M3T`.
 - `server.js` — HTTP routes, sessions, verification gate, invite flow.
 - `lib/store.js` — JSON file store.
 - `lib/seed.js` — pilot seed data.
+- `lib/mail.js` — invite email through Resend.
 - `public/` — single-page app, styles and logo.
 - `ZAMBEZI-EXCHANGE-STRATEGY.md` — the strategy document behind the pilot.

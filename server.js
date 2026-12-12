@@ -6,6 +6,16 @@ const path = require('path');
 const crypto = require('crypto');
 const store = require('./lib/store');
 const { createSeed } = require('./lib/seed');
+const mail = require('./lib/mail');
+
+// Optional .env file next to this one. Values already in the environment win.
+try {
+  process.loadEnvFile(path.join(__dirname, '.env'));
+} catch (err) {
+  // No .env file: the app runs without email.
+}
+
+const APP_URL = process.env.APP_URL || 'http://127.0.0.1:4321';
 
 const PORT = Number(process.env.PORT || 4173);
 const HOST = '127.0.0.1';
@@ -488,6 +498,7 @@ route('GET', '/api/meta', async (ctx) => {
     categories: db.categories,
     areas: db.areas,
     networkFeePct: 1.5,
+    mailReady: mail.ready(),
     demoAccounts: db.users
       .filter((u) => u.role !== 'admin')
       .map((u) => ({
@@ -1000,6 +1011,9 @@ function inviteView(invite) {
     usedAt: invite.usedAt,
     revokedAt: invite.revokedAt,
     status: invite.revokedAt ? 'revoked' : invite.usedAt ? 'used' : 'open',
+    emailStatus: invite.emailStatus || (invite.email ? 'unknown' : 'no-address'),
+    sentAt: invite.sentAt || null,
+    emailError: invite.emailError || null,
     business: business ? { id: business.id, name: business.name, verification: business.verification.status } : null,
   };
 }
@@ -1035,6 +1049,44 @@ route('POST', '/api/admin/invites', async (ctx) => {
   db.invites.push(invite);
   store.save();
   store.audit(ctx.user.id, null, 'invite-created', `${invite.code} for ${note}`);
+
+  // Send the code to the invited address. A failure keeps the code usable.
+  if (invite.email) {
+    const lines = [
+      `Hello,`,
+      '',
+      `${ctx.user.name} invited you to join the Zambezi Exchange founding pilot: the business network behind Victoria Falls tourism.`,
+      '',
+      `Note from the pilot team: ${note}`,
+      '',
+      `Your invite code: ${invite.code}`,
+      '',
+      `Open the join page: ${APP_URL}/#/join`,
+      '',
+      'Enter the code, your business details and a password. You can fill in',
+      'your profile at once. The pilot team checks your licence number and',
+      'contacts before you can post or answer on the network.',
+      '',
+      'This code works once, for this email address only.',
+      '',
+      'Zambezi Exchange',
+    ];
+    const result = await mail.sendMail({
+      to: invite.email,
+      subject: `Your Zambezi Exchange invite code: ${invite.code}`,
+      text: lines.join('\n'),
+    });
+    invite.emailStatus = result.status;
+    invite.sentAt = result.ok ? nowIso() : null;
+    invite.emailError = result.ok ? null : result.error;
+    if (result.ok) {
+      store.audit(ctx.user.id, null, 'invite-emailed', `${invite.code} to ${invite.email}`);
+    } else {
+      store.audit(ctx.user.id, null, 'invite-email-failed', `${invite.code}: ${result.status}`);
+    }
+    store.save();
+  }
+
   send(ctx.res, 201, { invite: inviteView(invite) });
 });
 
