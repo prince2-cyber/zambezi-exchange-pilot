@@ -17,6 +17,17 @@ Open `http://127.0.0.1:4321`.
 The first start creates `data/db.json` from `lib/seed.js`. Delete that file to
 start again from the seed data.
 
+## Live link
+
+https://themes-oct-postcards-density.trycloudflare.com
+
+This is a temporary public link to the server on the host computer. It stops
+when that server or computer stops. Start a new link with:
+
+```bash
+cloudflared tunnel --url http://127.0.0.1:4321
+```
+
 ## Test accounts
 
 Password for each: `pilot2026`
